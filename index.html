@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-<!-- BUILD_VERSION: 2026-11-24 22:36 KST -->
+<!-- BUILD_VERSION: 2026-12-03 22:46 KST -->
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, viewport-fit=cover">
 <title>HotChocoCre</title>
@@ -3179,7 +3179,7 @@ function setMatingFilter(v){ listFilters.mating = v; updateMatingListBody(); }
 let showEndedMatings = false;
 function toggleShowEndedMatings(){ showEndedMatings = !showEndedMatings; updateMatingListBody(); updateMatingListControls(); }
 
-let matingSort = 'recent';
+let matingSort = 'lay_soon';
 function setMatingSort(v){ matingSort = v; updateMatingListBody(); }
 
 const MATING_SORTERS = {
@@ -5585,7 +5585,7 @@ async function exportCardAsPDF(data, opts){
    초기화
 ===================================================================== */
 /* ---------------- 새 버전 확인(캐시 우회) ---------------- */
-const APP_BUILD_VERSION = '2026-11-24 22:36 KST';
+const APP_BUILD_VERSION = '2026-12-03 22:46 KST';
 async function checkForNewVersion(){
   try{
     const res = await fetch(location.href, { cache: 'no-store' });
