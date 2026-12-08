@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-<!-- BUILD_VERSION: 2026-12-03 22:46 KST -->
+<!-- BUILD_VERSION: 2026-12-08 13:59 KST -->
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, viewport-fit=cover">
 <title>HotChocoCre</title>
@@ -3202,9 +3202,8 @@ const MATING_SORTERS = {
 function getFilteredMatings(){
   const q = listFilters.mating.trim().toLowerCase();
   let items = state.matings.slice().sort(MATING_SORTERS[matingSort] || MATING_SORTERS.recent);
-  if(!showEndedMatings){
-    items = items.filter(m=>normalizeMatingStatus(m.status)!=='산란 종료');
-  }
+  /* 기본은 진행 중만, '종료만 보기'를 켜면 종료된 메이팅만 */
+  items = items.filter(m=>(normalizeMatingStatus(m.status)==='산란 종료') === showEndedMatings);
   if(q){
     items = items.filter(m=>(m.damName||'').toLowerCase().includes(q)||(m.sireName||'').toLowerCase().includes(q)||(m.id||'').toLowerCase().includes(q));
   }
@@ -3221,12 +3220,12 @@ function updateMatingListControls(){
   const btn = document.getElementById('mating-ended-toggle');
   if(!btn) return;
   btn.className = 'chip-toggle' + (showEndedMatings ? ' chip-selected' : '');
-  btn.textContent = showEndedMatings ? '종료 같이 보는 중 ✓' : '종료 같이 보기';
+  btn.textContent = showEndedMatings ? '종료만 보는 중 ✓' : '종료만 보기';
 }
 function renderMatingListBody(items){
   if(items.length===0){
     const endedCount = state.matings.filter(m=>normalizeMatingStatus(m.status)==='산란 종료').length;
-    return `<div class="empty-state"><p>${!showEndedMatings && endedCount>0 ? '진행 중인 메이팅이 없어요. 종료된 메이팅 '+endedCount+'건이 숨겨져 있어요.' : '등록된 메이팅이 없어요.'}</p></div>`;
+    return `<div class="empty-state"><p>${showEndedMatings ? '종료된 메이팅이 없어요.' : (endedCount>0 ? '진행 중인 메이팅이 없어요. 종료된 메이팅 '+endedCount+'건은 \'종료만 보기\'에서 볼 수 있어요.' : '등록된 메이팅이 없어요.')}</p></div>`;
   }
   return items.map(m=>renderMatingCard(m)).join('');
 }
@@ -3244,7 +3243,7 @@ function renderMatingList(){
         <option value="lay_far" ${matingSort==='lay_far'?'selected':''}>산란 예정일 많이 남은순</option>
       </select>
     </div>
-    ${endedCount>0?`<div class="searchbar"><button type="button" id="mating-ended-toggle" class="chip-toggle${showEndedMatings?' chip-selected':''}" onclick="toggleShowEndedMatings()">${showEndedMatings?'종료 같이 보는 중 ✓':'종료 같이 보기'}</button></div>`:''}
+    ${endedCount>0?`<div class="searchbar"><button type="button" id="mating-ended-toggle" class="chip-toggle${showEndedMatings?' chip-selected':''}" onclick="toggleShowEndedMatings()">${showEndedMatings?'종료만 보는 중 ✓':'종료만 보기'}</button></div>`:''}
     <div id="mating-list-body">${renderMatingListBody(items)}</div>`;
 }
 
@@ -3857,9 +3856,8 @@ function renderEggTab(){
   }).filter(g=>g.clutches.length>0);
 
   const endedCount = groups.filter(g=>g.done).length;
-  if(!showEndedEggGroups){
-    groups = groups.filter(g=>!g.done);
-  }
+  /* 기본은 진행 중 페어만, '종료만 보기'를 켜면 끝난 페어만 */
+  groups = groups.filter(g=>!!g.done === showEndedEggGroups);
 
   groups.sort((a,b)=>{
     if(eggGroupSort==='recent' || eggGroupSort==='old'){
@@ -3884,11 +3882,11 @@ function renderEggTab(){
     </select>
   </div>`;
   if(endedCount>0){
-    html += `<div class="searchbar" style="margin-top:-6px;"><button type="button" class="chip-toggle${showEndedEggGroups?' chip-selected':''}" onclick="toggleShowEndedEggGroups()">${showEndedEggGroups?'종료 같이 보는 중 ✓':'종료 같이 보기'}</button></div>`;
+    html += `<div class="searchbar" style="margin-top:-6px;"><button type="button" class="chip-toggle${showEndedEggGroups?' chip-selected':''}" onclick="toggleShowEndedEggGroups()">${showEndedEggGroups?'종료만 보는 중 ✓':'종료만 보기'}</button></div>`;
   }
 
   if(groups.length===0){
-    html += `<div class="empty-state" style="margin-top:12px;"><p>${endedCount>0?'전부 부화 완료돼서 숨겨져 있어요. 위 버튼으로 같이 볼 수 있어요.':'표시할 페어가 없어요.'}</p></div>`;
+    html += `<div class="empty-state" style="margin-top:12px;"><p>${showEndedEggGroups?'종료된 페어가 없어요.':(endedCount>0?'진행 중인 페어가 없어요. 끝난 페어는 \'종료만 보기\'에서 볼 수 있어요.':'표시할 페어가 없어요.')}</p></div>`;
   } else {
     groups.forEach(g=>{
       html += renderEggGroupCard(g);
@@ -5585,7 +5583,7 @@ async function exportCardAsPDF(data, opts){
    초기화
 ===================================================================== */
 /* ---------------- 새 버전 확인(캐시 우회) ---------------- */
-const APP_BUILD_VERSION = '2026-12-03 22:46 KST';
+const APP_BUILD_VERSION = '2026-12-08 13:59 KST';
 async function checkForNewVersion(){
   try{
     const res = await fetch(location.href, { cache: 'no-store' });
