@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-<!-- BUILD_VERSION: 2026-12-08 15:35 KST -->
+<!-- BUILD_VERSION: 2026-12-11 13:54 KST -->
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, viewport-fit=cover">
 <title>HotChocoCre</title>
@@ -938,10 +938,23 @@ function isIncubationIssueAbnormal(issue){
   return !!issue && issue!=='없음';
 }
 /* 산란 시점 이상 + 인큐베이션 중 이상을 합쳐서, 이 알에 걸려있는 모든 경고 문구를 반환 */
+/* 발생 지연: 캔들링해 보니 발달이 늦은 알. 예상 해칭일을 믿을 수 없으니 예정일·일정에서 빼고,
+   해칭 후에는 온도별 부화 평균에서도 제외한다(실제 일수 기록은 그대로). */
+function isEggDevDelayed(c, num){
+  const v = c && c[num===1?'egg1DevDelay':'egg2DevDelay'];
+  return v===true || v==='1';
+}
+function isHatchlingExcludedFromAvg(h){
+  if(!h || !h.clutchId) return false;
+  const c = state.clutches.find(x=>x.id===h.clutchId);
+  if(!c) return false;
+  return isEggDevDelayed(c, h.eggLabel==='B'?2:1);
+}
 function eggWarningLabels(c, num){
   const condField = num===1?'egg1Condition':'egg2Condition';
   const issueField = num===1?'egg1IncubationIssue':'egg2IncubationIssue';
   const labels = [];
+  if(isEggDevDelayed(c, num)) labels.push('발생 지연');
   if(isEggConditionAbnormal(c[condField])) labels.push(c[condField]);
   if(isIncubationIssueAbnormal(c[issueField])) labels.push(c[issueField]);
   return labels;
@@ -1135,7 +1148,7 @@ function avgIncubationTemp(){
   return vals.reduce((a,b)=>a+b,0)/vals.length;
 }
 function avgActualIncubationDays(){
-  const vals = state.hatchlings.map(h=>parseFloat(h.incubationDays)).filter(v=>!isNaN(v));
+  const vals = state.hatchlings.filter(h=>!isHatchlingExcludedFromAvg(h)).map(h=>parseFloat(h.incubationDays)).filter(v=>!isNaN(v));
   if(vals.length===0) return null;
   return vals.reduce((a,b)=>a+b,0)/vals.length;
 }
@@ -1147,6 +1160,7 @@ function getTempHatchBreakdown(){
   state.hatchlings.forEach(h=>{
     const days = parseFloat(h.incubationDays);
     if(isNaN(days)) return;
+    if(isHatchlingExcludedFromAvg(h)) return; /* 발생 지연 알은 평균에서 제외 */
     const c = state.clutches.find(x=>x.id===h.clutchId);
     const rawTemp = c ? (c.incubationTemp||DEFAULT_INCUBATION_TEMP) : DEFAULT_INCUBATION_TEMP;
     const temp = roundToHalf(rawTemp);
@@ -1830,6 +1844,8 @@ function renderDashboard(){
     }
   });
   openFertileClutches.forEach(c=>{
+    const hasPredictable = [['egg1Status','A',1],['egg2Status','B',2]].some(([sf,lb,n])=>c[sf]==='유정' && !hatchlingForEgg(c.id,lb) && !isEggDevDelayed(c,n));
+    if(!hasPredictable) return; /* 발생 지연 알만 남았으면 예정일이 의미 없어서 일정에서 뺀다 */
     const pred = predictHatchDates(c.layDate, c.incubationTemp||DEFAULT_INCUBATION_TEMP);
     if(pred.avgDate){
       const diff = daysBetween(todayISO(), pred.avgDate);
@@ -1855,7 +1871,7 @@ function renderDashboard(){
         const warnings = eggWarningLabels(c, num);
         if(warnings.length){
           const days = c.layDate ? daysBetween(c.layDate, todayISO()) : null;
-          watchEggs.push({ clutchId:c.id, title:`${c.damName} × ${c.sireName}`, sub:`${c.clutchNum}차 알 ${label} · ${warnings.join(', ')}${days!==null?` · D+${days}`:''}` });
+          watchEggs.push({ clutchId:c.id, title:`${c.damName} × ${c.sireName}`, sub:`${c.clutchNum}차 알 ${label} · ${warnings.join(', ')}${days!==null?` · D+${days}`:''}${isEggDevDelayed(c,num)?' · 예상 해칭일 미상 · 캔들링 주의':''}` });
         }
       }
     });
@@ -3502,6 +3518,7 @@ function renderMatingCard(m){
         let rightText;
         if(c.actualHatchCount) rightText = '해칭 '+c.actualHatchCount;
         else if(!everFertile) rightText = '무정';
+        else if(anyPending && [1,2].every(n=>!isPendingHatch(c['egg'+n+'Status']) || hatchlingForEgg(c.id, n===1?'A':'B') || isEggDevDelayed(c,n))) rightText = '예정 미상';
         else if(anyPending && pred && pred.avgDate) rightText = '예정 '+fmtKo(pred.avgDate);
         else if(anyStopped) rightText = '중지';
         else rightText = '-';
@@ -3788,6 +3805,11 @@ function openClutchForm(id, matingId){
         <label class="field"><span>알2 보관 중 이상</span><select name="egg2IncubationIssue">${selOpts(EGG_INCUBATION_ISSUE_OPTIONS,data.egg2IncubationIssue||'없음')}</select></label>
       </div>
       <div class="readonly-note" style="margin-top:-8px;">함몰·곰팡이처럼 인큐베이션 도중에 나중에 생길 수 있는 문제는 여기서 따로 체크해주세요. 발견하는 대로 업데이트하시면 돼요.</div>
+      <div style="display:flex;gap:18px;flex-wrap:wrap;margin:2px 0 6px;">
+        <label style="display:flex;align-items:center;gap:6px;font-size:13.5px;"><input type="checkbox" name="egg1DevDelay" value="1" ${isEggDevDelayed(data,1)?'checked':''} style="width:auto;">알1 발생 지연</label>
+        <label style="display:flex;align-items:center;gap:6px;font-size:13.5px;"><input type="checkbox" name="egg2DevDelay" value="1" ${isEggDevDelayed(data,2)?'checked':''} style="width:auto;">알2 발생 지연</label>
+      </div>
+      <div class="readonly-note" style="margin-top:-4px;">캔들링해 보니 발달이 늦은 알이면 체크하세요. 예상 해칭일을 '미상'으로 바꾸고(캔들링 주의), 해칭 후에는 온도별 부화 평균에서 빠져요.</div>
 
       <div class="form-divider">해칭 결과 (해칭 후 입력)</div>
       <div class="form-grid">
@@ -3811,6 +3833,8 @@ async function saveClutch(id, matingId){
   const fd = new FormData(form);
   const obj = {};
   fd.forEach((v,k)=>obj[k]=v);
+  obj.egg1DevDelay = fd.get('egg1DevDelay') ? '1' : '';
+  obj.egg2DevDelay = fd.get('egg2DevDelay') ? '1' : '';
   let damIdForBump = null, sireIdForBump = null;
   if(id){
     const item = state.clutches.find(c=>c.id===id);
@@ -3859,6 +3883,7 @@ function nextHatchPredictionForGroup(cs){
     [['egg1Status','A'],['egg2Status','B']].forEach(([field,label])=>{
       if(c[field]!=='유정') return;
       if(hatchlingForEgg(c.id,label)) return;
+      if(isEggDevDelayed(c, label==='A'?1:2)) return;
       const pred = predictHatchDates(c.layDate, c.incubationTemp||DEFAULT_INCUBATION_TEMP);
       if(pred && pred.avgDate && (!earliest || pred.avgDate<earliest)) earliest = pred.avgDate;
     });
@@ -3909,6 +3934,8 @@ function renderEggTab(){
             <div class="dcell" style="text-align:right;"><div class="lbl">기록</div><div class="val">${b.count}마리</div></div>
           </div>`).join('')
       }
+      ${(()=>{ const ex = state.hatchlings.filter(h=>!isNaN(parseFloat(h.incubationDays)) && isHatchlingExcludedFromAvg(h)).length;
+        return ex ? `<div class="readonly-note" style="margin-top:6px;">발생 지연으로 표시한 알 ${ex}마리는 평균에서 제외했어요(실제 일수 기록은 그대로 있어요).</div>` : ''; })()}
     </div>
   </div>`;
 
@@ -3992,7 +4019,7 @@ function renderEggGroupCard(g){
         const hatchling = pending ? hatchlingForEgg(c.id, label) : null;
         const days = c.layDate ? daysBetween(c.layDate, todayISO()) : null;
         const pred = predictHatchDays(c.incubationTemp||DEFAULT_INCUBATION_TEMP);
-        const overdue = !hatchling && pending && pred.max!==null && days!==null && days>pred.max;
+        const overdue = !hatchling && pending && !isEggDevDelayed(c, num) && pred.max!==null && days!==null && days>pred.max;
         const warnings = eggWarningLabels(c, num);
         let cls, num2, lbl2;
         if(stopped){ cls='stopped-egg'; num2='†'; lbl2='중지'; }
@@ -4024,6 +4051,14 @@ function renderEggGroupCard(g){
 }
 
 
+async function toggleEggDevDelay(clutchId, eggNum){
+  const c = state.clutches.find(x=>x.id===clutchId);
+  if(!c) return;
+  const k = eggNum===1?'egg1DevDelay':'egg2DevDelay';
+  c[k] = isEggDevDelayed(c, eggNum) ? '' : '1';
+  await persistAndRender();
+  openEggDetail(clutchId, eggNum);
+}
 function openEggDetail(clutchId, eggNum){
   const c = state.clutches.find(x=>x.id===clutchId);
   if(!c) return;
@@ -4062,6 +4097,15 @@ function openEggDetail(clutchId, eggNum){
       <div class="modal-actions">
         <button class="btn btn-ghost btn-block" onclick="openClutchForm('${c.id}');">클러치 정보 수정 →</button>
       </div>`;
+  } else if(isEggDevDelayed(c, eggNum)){
+    resultBlock = `
+      <div class="bloodline-banner warning" style="margin-top:14px;"><b>🐢 발생 지연 · 예상 해칭일 미상</b>캔들링 주의 — 발달이 늦은 알이라 평균 예정일이 지나도 아직 자라는 중일 수 있어요. 예정일만 보고 깨우거나 꺼내지 말고, 캔들링으로 발달 상태를 확인해 주세요.</div>
+      <div class="modal-actions" style="flex-direction:column;">
+        <button class="btn btn-primary btn-block" onclick="openHatchlingForm(null, {clutchId:'${c.id}', eggLabel:'${label}'});">🐣 이 알 해칭 기록하기 →</button>
+        <button class="btn btn-ghost btn-block" onclick="toggleEggDevDelay('${c.id}', ${eggNum});">발생 지연 표시 해제</button>
+        <button class="btn btn-ghost btn-block" onclick="openClutchForm('${c.id}');">클러치 정보 수정 →</button>
+      </div>
+      <div class="readonly-note">해칭 기록을 하면 이 알은 온도별 부화 평균에서 자동으로 제외돼요.</div>`;
   } else {
     resultBlock = `
       ${pred.danger?`<div class="bloodline-banner danger" style="margin-top:14px;">⚠️ 설정 온도가 안전 범위(${MIN_SAFE_TEMP}~${MAX_SAFE_TEMP}°C)를 벗어났어요.</div>`:''}
@@ -4073,8 +4117,12 @@ function openEggDetail(clutchId, eggNum){
       </div>
       <div class="modal-actions" style="flex-direction:column;">
         <button class="btn btn-primary btn-block" onclick="openHatchlingForm(null, {clutchId:'${c.id}', eggLabel:'${label}'});">🐣 이 알 해칭 기록하기 →</button>
+        <button class="btn btn-ghost btn-block" onclick="toggleEggDevDelay('${c.id}', ${eggNum});">🐢 발생 지연으로 표시</button>
         <button class="btn btn-ghost btn-block" onclick="openClutchForm('${c.id}');">클러치 정보 수정 →</button>
       </div>`;
+  }
+  if(hatchling && isEggDevDelayed(c, eggNum)){
+    resultBlock += `<div class="readonly-note">발생 지연으로 표시된 알이라 온도별 부화 평균에서 제외돼 있어요. <a href="#" onclick="event.preventDefault();toggleEggDevDelay('${c.id}', ${eggNum});">표시 해제</a></div>`;
   }
 
   const body = `
@@ -5664,7 +5712,7 @@ async function exportCardAsPDF(data, opts){
    초기화
 ===================================================================== */
 /* ---------------- 새 버전 확인(캐시 우회) ---------------- */
-const APP_BUILD_VERSION = '2026-12-08 15:35 KST';
+const APP_BUILD_VERSION = '2026-12-11 13:54 KST';
 async function checkForNewVersion(){
   try{
     const res = await fetch(location.href, { cache: 'no-store' });
