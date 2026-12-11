@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-<!-- BUILD_VERSION: 2026-12-11 13:54 KST -->
+<!-- BUILD_VERSION: 2026-12-11 13:59 KST -->
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, viewport-fit=cover">
 <title>HotChocoCre</title>
@@ -4099,13 +4099,12 @@ function openEggDetail(clutchId, eggNum){
       </div>`;
   } else if(isEggDevDelayed(c, eggNum)){
     resultBlock = `
-      <div class="bloodline-banner warning" style="margin-top:14px;"><b>🐢 발생 지연 · 예상 해칭일 미상</b>캔들링 주의 — 발달이 늦은 알이라 평균 예정일이 지나도 아직 자라는 중일 수 있어요. 예정일만 보고 깨우거나 꺼내지 말고, 캔들링으로 발달 상태를 확인해 주세요.</div>
+      <div class="bloodline-banner warning" style="margin-top:14px;"><b>🐢 발생 지연 · 예상 해칭일 미상</b>캔들링 주의 — 발달이 늦은 알이라 평균 예정일이 지나도 아직 자라는 중일 수 있어요. 예정일만 보고 깨우거나 꺼내지 말고, 캔들링으로 발달 상태를 확인해 주세요.<div style="font-size:12px;opacity:.85;margin-top:6px;">해칭 기록을 하면 이 알은 온도별 부화 평균에서 자동으로 제외돼요.</div></div>
       <div class="modal-actions" style="flex-direction:column;">
         <button class="btn btn-primary btn-block" onclick="openHatchlingForm(null, {clutchId:'${c.id}', eggLabel:'${label}'});">🐣 이 알 해칭 기록하기 →</button>
         <button class="btn btn-ghost btn-block" onclick="toggleEggDevDelay('${c.id}', ${eggNum});">발생 지연 표시 해제</button>
         <button class="btn btn-ghost btn-block" onclick="openClutchForm('${c.id}');">클러치 정보 수정 →</button>
-      </div>
-      <div class="readonly-note">해칭 기록을 하면 이 알은 온도별 부화 평균에서 자동으로 제외돼요.</div>`;
+      </div>`;
   } else {
     resultBlock = `
       ${pred.danger?`<div class="bloodline-banner danger" style="margin-top:14px;">⚠️ 설정 온도가 안전 범위(${MIN_SAFE_TEMP}~${MAX_SAFE_TEMP}°C)를 벗어났어요.</div>`:''}
@@ -4122,7 +4121,7 @@ function openEggDetail(clutchId, eggNum){
       </div>`;
   }
   if(hatchling && isEggDevDelayed(c, eggNum)){
-    resultBlock += `<div class="readonly-note">발생 지연으로 표시된 알이라 온도별 부화 평균에서 제외돼 있어요. <a href="#" onclick="event.preventDefault();toggleEggDevDelay('${c.id}', ${eggNum});">표시 해제</a></div>`;
+    resultBlock = `<div class="readonly-note" style="margin-top:10px;">발생 지연으로 표시된 알이라 온도별 부화 평균에서 제외돼 있어요. <a href="#" onclick="event.preventDefault();toggleEggDevDelay('${c.id}', ${eggNum});">표시 해제</a></div>` + resultBlock;
   }
 
   const body = `
@@ -5712,7 +5711,7 @@ async function exportCardAsPDF(data, opts){
    초기화
 ===================================================================== */
 /* ---------------- 새 버전 확인(캐시 우회) ---------------- */
-const APP_BUILD_VERSION = '2026-12-11 13:54 KST';
+const APP_BUILD_VERSION = '2026-12-11 13:59 KST';
 async function checkForNewVersion(){
   try{
     const res = await fetch(location.href, { cache: 'no-store' });
